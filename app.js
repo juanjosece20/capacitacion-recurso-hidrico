@@ -463,18 +463,6 @@ const quizCard = document.getElementById("quizCard");
 const outroCard = document.getElementById("outroCard");
 const doneCard = document.getElementById("doneCard");
 
-// Respaldo para navegadores anteriores a 2022 (Safari < 16, Chrome < 105), que no conocen la unidad cqw:
-// se calcula --u (1% del ancho del diploma) en píxeles. En los actuales no se hace nada.
-const SOPORTA_CQW = !!(window.CSS && CSS.supports && CSS.supports("width", "1cqw"));
-
-function ajustarUnidadDiploma(){
-  if (SOPORTA_CQW) return;
-  document.querySelectorAll(".diploma-frame:not([data-pdf-stage])").forEach(frame => {
-    if (frame.clientWidth) frame.style.setProperty("--u", (frame.clientWidth / 100) + "px");
-  });
-}
-window.addEventListener("resize", ajustarUnidadDiploma); // también al girar el celular
-
 // Lectores de pantalla (TalkBack, VoiceOver): al cambiar de pantalla se lleva el foco a su título
 // para que lo anuncien. No se hace al abrir la página. En las preguntas lo hace renderQuestion,
 // después de poner el texto de la pregunta nueva.
@@ -512,7 +500,6 @@ function showScreen(name){
   doneCard.hidden = name !== "done";
   refreshVideos();
   actualizarBloqueo();
-  ajustarUnidadDiploma(); // el diploma solo tiene ancho cuando su pantalla está visible
   anunciarPantalla({ welcome: welcomeCard, resume: resumeCard, register: registerCard, intro: introCard, quiz: quizCard, outro: outroCard, done: doneCard }[name]);
   if (name === "done") precargarPdf();
   if (anterior !== name){
@@ -850,31 +837,94 @@ function certCode(p){
   return `PGIRH-${fin.getFullYear()}-${h.toString(36).toUpperCase().slice(0,6).padStart(6,"0")}`;
 }
 
-function renderDiploma(){
-  const logo = document.querySelector(".logo-badge img");
-  // El logo del certificado se crea aquí, copiando el del encabezado (así no se repite la imagen en el HTML)
-  if (logo && !document.getElementById("diplomaLogo")){
-    const dipLogo = document.createElement("img");
-    dipLogo.className = "diploma-logo";
-    dipLogo.id = "diplomaLogo";
-    dipLogo.alt = "Alcaldía de Bucaramanga — Secretaría de Salud y Ambiente";
-    dipLogo.src = logo.src;
-    document.querySelector(".diploma-logo-card").appendChild(dipLogo);
+// ===== Dibujo del certificado =====
+// Diseño oficial aprobado: el fondo (certificado-fondo.jpg) sale del PPTX sin los textos de ejemplo
+// ni la etiqueta "C.C. No.", que se escribe aquí para poder cambiarla por "T.I. No.".
+// Las medidas están en píxeles del diseño original (3300 × 2550, carta horizontal a 300 ppp)
+// y corresponden a las cajas de texto del PPTX, sobre las líneas en blanco.
+const CERT_FONDO = "certificado-fondo.jpg?v=1";
+const CERT_DISENO = { ancho: 3300, alto: 2550 };
+const CERT_LETRA = "Ubuntu, 'Work Sans', sans-serif";
+const CERT_VERDE = "#0B6532";       // color de los datos en el PPTX
+const CERT_VERDE_TEXTO = "#2C6032"; // color de los textos fijos del diseño
+const CERT_CAMPOS = {
+  //           centro x / borde, línea base, ancho máximo, tamaño, grosor
+  nombre:    { x: 1650, y: 1022, max: 1720, size: 132, peso: 700, color: CERT_VERDE },
+  etiqueta:  { x: 1315, y: 1160, size: 75, peso: 400, color: CERT_VERDE_TEXTO, align: "right", espacio: -2.5 },
+  documento: { x: 1777, y: 1157, max: 860, size: 75, peso: 700, color: CERT_VERDE },
+  dia:       { x: 1708, y: 1713, max: 200, size: 62, peso: 700, color: CERT_VERDE },
+  mes:       { x: 2379, y: 1713, max: 340, size: 62, peso: 700, color: CERT_VERDE },
+  codigo:    { x: 560, y: 2338, size: 30, peso: 500, color: "rgba(44,96,50,0.7)", align: "left" }
+};
+
+let certFondoPromise = null;
+function cargarFondoCertificado(){
+  if (!certFondoPromise){
+    certFondoPromise = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => { certFondoPromise = null; reject(new Error("No se pudo cargar el fondo del certificado")); };
+      img.src = CERT_FONDO;
+    });
   }
+  return certFondoPromise;
+}
 
-  document.getElementById("dipName").textContent = participant.nombre || "Nombre del participante";
-  const tipo = participant.tipoDocumento === "TI" ? "T.I." : "C.C.";
-  document.getElementById("dipDoc").textContent =
-    `identificado(a) con ${tipo} ${formatDocumento(participant.documento) || "0.000.000.000"}`;
+// Espera la letra Ubuntu (máximo 4 s). Sin internet se usa la letra de respaldo.
+function cargarLetraCertificado(){
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const pesos = [400, 500, 700].map(w => document.fonts.load(`${w} 60px Ubuntu`, "Áé0123456789.").catch(() => {}));
+  return Promise.race([Promise.all(pesos), new Promise(r => setTimeout(r, 4000))]);
+}
 
-  document.getElementById("dipCourse").textContent = CERT.curso;
-  document.getElementById("dipSigner").textContent = CERT.firmante;
-  document.getElementById("dipSignerRole").textContent = CERT.cargoFirmante;
-  document.getElementById("dipProgram").textContent = CERT.programa;
+function datosCertificado(p){
+  const fin = fechaFin(p);
+  return {
+    nombre: (p.nombre || "Nombre del participante").trim(),
+    etiqueta: p.tipoDocumento === "TI" ? "T.I. No." : "C.C. No.",
+    documento: formatDocumento(p.documento) || "0.000.000.000",
+    dia: String(fin.getDate()),
+    mes: fin.toLocaleDateString("es-CO", { month: "long" }).toLowerCase(),
+    codigo: `Código ${certCode(p)}`
+  };
+}
 
-  const fecha = fechaFin(participant).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
-  document.getElementById("dipDate").textContent = `${CERT.ciudad}, ${fecha}`;
-  document.getElementById("dipCode").textContent = certCode(participant);
+function escribirCampo(ctx, campo, texto){
+  let size = campo.size;
+  ctx.font = `${campo.peso} ${size}px ${CERT_LETRA}`;
+  // Si no cabe sobre la línea (nombres muy largos), se reduce la letra
+  while (campo.max && size > campo.size * 0.5 && ctx.measureText(texto).width > campo.max){
+    size -= 2;
+    ctx.font = `${campo.peso} ${size}px ${CERT_LETRA}`;
+  }
+  ctx.fillStyle = campo.color;
+  ctx.textAlign = campo.align || "center";
+  ctx.textBaseline = "alphabetic";
+  // Letras un poco más juntas en "C.C. No.", como en el diseño (navegadores sin letterSpacing lo ignoran)
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${campo.espacio || 0}px`;
+  ctx.fillText(texto, campo.x, campo.y);
+}
+
+// Dibuja el certificado completo en el canvas (el de la pantalla o uno para el PDF)
+async function dibujarCertificado(canvas, p){
+  const [fondo] = await Promise.all([cargarFondoCertificado(), cargarLetraCertificado()]);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(fondo, 0, 0, canvas.width, canvas.height);
+  ctx.setTransform(canvas.width / CERT_DISENO.ancho, 0, 0, canvas.height / CERT_DISENO.alto, 0, 0);
+  const d = datosCertificado(p);
+  for (const clave of Object.keys(CERT_CAMPOS)) escribirCampo(ctx, CERT_CAMPOS[clave], d[clave]);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return canvas;
+}
+
+function renderDiploma(){
+  const canvas = document.getElementById("diploma");
+  const d = datosCertificado(participant);
+  canvas.setAttribute("aria-label",
+    `Certificado de participación otorgado a ${d.nombre}, ${d.etiqueta} ${d.documento}, ` +
+    `por aprobar la capacitación virtual ${CERT.curso}. Expedido en ${CERT.ciudad} el ${d.dia} de ${d.mes}. ${d.codigo}.`);
+  return dibujarCertificado(canvas, participant).catch(err => console.error(err));
 }
 
 // 4. Video despedida
@@ -924,13 +974,9 @@ document.getElementById("resumeContinueBtn").addEventListener("click", () => {
 // 6. Descargar certificado en PDF (carta horizontal)
 // Las librerías se cargan solo al tocar el botón, para no gastar datos al abrir la página.
 const PDF_LIBS = [
-  { src: "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
-    integrity: "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" },
   { src: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js",
     integrity: "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" }
 ];
-const PDF_ANCHO_PX = 1100; // ancho al que se dibuja el diploma: igual en celular y computador
-const PDF_MARGEN_MM = 8;   // margen blanco para que la impresora no corte el borde
 
 const downloadBtn = document.getElementById("downloadBtn");
 const downloadStatus = document.getElementById("downloadStatus");
@@ -961,7 +1007,7 @@ function loadPdfLibs(){
 const otherDownloadBtn = document.querySelector("#doneOtherPanel [data-otra-descargar]");
 const otherDownloadStatus = document.querySelector("#doneOtherPanel [data-otra-estado]");
 
-// Con poca señal, las librerías del PDF (unos 180 KB) empiezan a bajar apenas aparece el certificado,
+// Con poca señal, la librería del PDF (unos 130 KB) empiezan a bajar apenas aparece el certificado,
 // cuando el celular está desocupado, para que al tocar "Descargar" el PDF salga casi de inmediato.
 // Si fallan, se vuelven a pedir al tocar el botón.
 function precargarPdf(){
@@ -973,55 +1019,6 @@ function precargarPdf(){
 function setDownloadStatus(text, isError, statusEl = downloadStatus){
   statusEl.textContent = text;
   statusEl.classList.toggle("error", !!isError);
-}
-
-async function svgToPng(svg){
-  const [, , vbW, vbH] = svg.getAttribute("viewBox").split(/\s+/).map(Number);
-  const xml = new XMLSerializer().serializeToString(svg);
-  const source = new Image();
-  source.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
-  await source.decode();
-  const escala = 2400 / Math.max(vbW, vbH); // resolución suficiente para imprimir (el PDF se dibuja a 2200 px)
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(vbW * escala);
-  canvas.height = Math.round(vbH * escala);
-  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
-  const img = document.createElement("img");
-  img.className = svg.getAttribute("class");
-  img.src = canvas.toDataURL("image/png");
-  await img.decode();
-  svg.replaceWith(img);
-}
-
-async function diplomaToCanvas(){
-  if (document.fonts) await document.fonts.ready;
-  // Copia del diploma a un ancho fijo y oculta; solo se hace visible en la captura
-  const stage = document.createElement("div");
-  stage.className = "diploma-frame";
-  stage.dataset.pdfStage = "";
-  stage.style.cssText = `position:fixed;left:0;top:0;width:${PDF_ANCHO_PX}px;margin:0;visibility:hidden;pointer-events:none;`;
-  if (!SOPORTA_CQW) stage.style.setProperty("--u", (PDF_ANCHO_PX / 100) + "px");
-  const copy = document.getElementById("diploma").cloneNode(true);
-  copy.style.boxShadow = "none";
-  // html2canvas no dibuja los SVG (ni incrustados ni como imagen): el paisaje de la franja
-  // se convierte a PNG antes de la captura, y antes de quitar los id (el SVG los usa por dentro)
-  await Promise.all([...copy.querySelectorAll("svg")].map(svgToPng));
-  copy.removeAttribute("id");
-  copy.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
-  stage.appendChild(copy);
-  document.body.appendChild(stage);
-  try{
-    return await html2canvas(copy, {
-      scale: 2,
-      backgroundColor: "#FFFDF7",
-      logging: false,
-      scrollX: 0,
-      scrollY: 0,
-      onclone: doc => { doc.querySelector("[data-pdf-stage]").style.visibility = "visible"; }
-    });
-  } finally {
-    stage.remove();
-  }
 }
 
 function pdfFileName(){
@@ -1037,13 +1034,12 @@ async function descargarCertificado(statusEl){
   setDownloadStatus("Preparando tu certificado…", false, statusEl);
   try{
     await loadPdfLibs();
-    const canvas = await diplomaToCanvas();
+    // Mismo dibujo que en pantalla, a página completa (el diseño ya trae su propio borde verde)
+    const canvas = await dibujarCertificado(document.getElementById("diploma"), participant);
     const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "letter" });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const w = pageW - PDF_MARGEN_MM * 2;
-    const h = w * canvas.height / canvas.width;
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", PDF_MARGEN_MM, (pageH - h) / 2, w, h);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pageW, pageH);
     pdf.setProperties({
       title: `Certificado — ${participant.nombre || "Participante"}`,
       subject: CERT.programa,

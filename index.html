@@ -27,8 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Las letras se cargan sin bloquear la primera pantalla (app.js las activa): mientras llegan se usa la letra del celular -->
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" id="fuentes">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet" media="print" id="fuentes">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <style>
   :root{
     --bg: #EDEEE6;
@@ -537,121 +537,17 @@
     opacity: 0.85;
   }
 
-  /* ===== Diploma (diseño institucional) ===== */
-  /* Todas las medidas del diploma usan --u (1% del ancho del diploma).
-     En navegadores actuales --u = 1cqw; en los anteriores a 2022, que no conocen cqw,
-     el programa la calcula en píxeles (ajustarUnidadDiploma). */
-  .diploma-frame{
-    container-type: inline-size;
-    --u: 1cqw;
-    margin: 22px 0 10px;
-  }
+  /* ===== Certificado (diseño oficial aprobado) =====
+     Se dibuja en un canvas: el fondo es certificado-fondo.jpg y los datos se escriben encima con la letra Ubuntu.
+     El mismo dibujo se usa en pantalla y en el PDF, así que se ven iguales. Proporción carta horizontal. */
+  .diploma-frame{ margin: 22px 0 10px; }
   .diploma{
-    position: relative;
-    aspect-ratio: 279.4 / 215.9; /* Carta horizontal, igual que el PDF */
-    background: #FFFDF7;
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3300 / 2550;
+    background: #2C6032;
     box-shadow: 0 10px 28px rgba(1,74,40,0.18);
-    color: var(--ink);
-    text-align: center;
-    overflow: hidden;
-  }
-  /* Respaldo para navegadores sin aspect-ratio (Safari 14, Chrome anterior a 2021): misma proporción carta */
-  @supports not (aspect-ratio: 1 / 1){
-    .diploma{ height: calc(var(--u) * 77.2727); }
-  }
-  .diploma p{ margin: 0; }
-  /* Franja superior con el paisaje de frailejones, como el encabezado de la página */
-  .diploma-banda{
-    background-color: var(--primary-dark); /* respaldo sólido detrás del texto blanco */
-    position: absolute; left: 0; right: 0; top: 0;
-    height: calc(var(--u) * 17);
-  }
-  .diploma-banda-svg{ position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
-  /* Cabe entre los frailejones de los lados (del 18% al 82% del ancho) y por encima del logo */
-  .diploma .diploma-program{
-    position: relative;
-    margin: 0 auto;
-    max-width: calc(var(--u) * 62);
-    padding-top: calc(var(--u) * 3);
-    font-family: 'Fraunces', serif;
-    font-size: calc(var(--u) * 2.5);
-    font-weight: 600;
-    line-height: 1.2;
-    color: #FFFFFF;
-    text-shadow: 0 calc(var(--u) * 0.15) calc(var(--u) * 0.5) rgba(0,0,0,0.35);
-  }
-  .diploma-logo-card{
-    position: absolute; left: 50%; top: calc(var(--u) * 10.5);
-    transform: translateX(-50%);
-    background: #fff;
-    border-radius: calc(var(--u) * 1.4);
-    padding: calc(var(--u) * 1.5) calc(var(--u) * 2.8);
-    box-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 2.4) rgba(8,20,17,0.25);
-  }
-  .diploma-logo{ display: block; height: calc(var(--u) * 6.4); width: auto; }
-  .diploma-body{
-    position: absolute; left: calc(var(--u) * 8); right: calc(var(--u) * 8); top: calc(var(--u) * 25);
-  }
-  .diploma-entity{
-    font-size: calc(var(--u) * 1.45);
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--primary);
-  }
-  .diploma .diploma-certifica{
-    margin-top: calc(var(--u) * 2.6);
-    font-family: 'Fraunces', serif;
-    font-style: italic;
-    font-size: calc(var(--u) * 2.3);
-    color: var(--ink-soft);
-  }
-  .diploma .diploma-name{
-    display: inline-block;
-    max-width: 100%;
-    margin-top: calc(var(--u) * 0.8);
-    padding: 0 calc(var(--u) * 2) calc(var(--u) * 0.8);
-    font-family: 'Fraunces', serif;
-    font-weight: 600;
-    font-size: calc(var(--u) * 5.2);
-    line-height: 1.1;
-    color: var(--primary-dark);
-    border-bottom: calc(var(--u) * 0.25) solid var(--accent);
-  }
-  .diploma .diploma-doc{ margin-top: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.75); color: var(--ink-soft); }
-  .diploma .diploma-text{ margin-top: calc(var(--u) * 2.6); font-size: calc(var(--u) * 1.95); }
-  .diploma .diploma-course{
-    margin-top: calc(var(--u) * 0.9);
-    font-family: 'Fraunces', serif;
-    font-weight: 600;
-    font-size: calc(var(--u) * 3.3);
-    line-height: 1.2;
-    color: var(--primary);
-  }
-  .diploma-footer{
-    position: absolute; left: calc(var(--u) * 7); right: calc(var(--u) * 7); bottom: calc(var(--u) * 6.2);
-    display: grid;
-    grid-template-columns: 1fr 0.9fr 1fr; /* la tercera columna queda vacía para centrar la firma */
-    align-items: end;
-    gap: calc(var(--u) * 3);
-  }
-  .diploma-meta{
-    white-space: nowrap;
-    text-align: left;
-    font-size: calc(var(--u) * 1.4);
-    line-height: 1.6;
-    color: var(--ink-soft);
-  }
-  .diploma-meta strong{ color: var(--ink); font-weight: 600; }
-  .diploma-sign{ font-size: calc(var(--u) * 1.55); line-height: 1.4; }
-  .diploma-sign-line{ border-top: calc(var(--u) * 0.18) solid var(--ink); margin-bottom: calc(var(--u) * 0.8); }
-  .diploma-sign-name{ font-weight: 600; }
-  .diploma-sign-role{ color: var(--ink-soft); }
-  .diploma-ribbon{
-    position: absolute; left: 0; right: 0; bottom: 0;
-    height: calc(var(--u) * 2.2);
-    background: var(--primary);
-    border-top: calc(var(--u) * 0.45) solid var(--accent);
   }
 
   .download-status{
@@ -1094,63 +990,7 @@
       <h2 id="doneTitle">¡Completaste la capacitación!</h2>
       <p>Respondiste correctamente las 5 preguntas sobre el Páramo de Santurbán.</p>
       <div class="diploma-frame">
-        <div class="diploma" id="diploma" role="group" aria-label="Vista previa del certificado">
-          <div class="diploma-banda">
-            <svg class="diploma-banda-svg" viewBox="0 0 1100 187" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <defs>
-                <linearGradient id="dipCielo" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#014A28"/><stop offset="60%" stop-color="#015A30"/><stop offset="100%" stop-color="#016737"/>
-                </linearGradient>
-                <radialGradient id="dipLuz" cx="0.78" cy="0.55" r="0.45">
-                  <stop offset="0%" stop-color="#FFB202" stop-opacity="0.16"/><stop offset="100%" stop-color="#FFB202" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="dipColinaFondo" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#2F8238"/><stop offset="100%" stop-color="#0B6F37"/>
-                </linearGradient>
-                <linearGradient id="dipColinaFrente" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#3F9E3A"/><stop offset="35%" stop-color="#1E8A38"/><stop offset="100%" stop-color="#016737"/>
-                </linearGradient>
-                <filter id="dipBruma" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
-                <filter id="dipNeblina" x="-5%" y="-100%" width="110%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
-                <filter id="dipBorde" x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="1.1"/></filter>
-                <g id="dipFrailejon"><path d="M -2,-14 L 2,-14 L 1.4,0 L -1.4,0 Z"/><path d="M 0.0,-35.0 L 1.4,-24.8 L 8.1,-32.6 L 3.8,-23.3 L 13.6,-26.2 L 4.9,-20.7 L 14.8,-17.9 L 4.5,-17.9 L 11.3,-10.2 L 2.7,-15.8 L 4.2,-5.6 L 0.0,-15.0 L -4.2,-5.6 L -2.7,-15.8 L -11.3,-10.2 L -4.5,-17.9 L -14.8,-17.9 L -4.9,-20.7 L -13.6,-26.2 L -3.8,-23.3 L -8.1,-32.6 L -1.4,-24.8 Z"/></g>
-              </defs>
-              <rect width="1100" height="187" fill="url(#dipCielo)"/>
-              <rect width="1100" height="187" fill="url(#dipLuz)"/>
-              <path d="M0,118 Q110,100.0 220,110 T440,114 T660,102 T880,110 T1100,100 L1100,187 L0,187 Z" fill="url(#dipColinaFondo)" filter="url(#dipBruma)"/>
-              <rect x="0" y="126" width="1100" height="20" fill="#C7D400" opacity="0.16" filter="url(#dipNeblina)"/>
-              <path d="M0,150 Q110,132.0 220,140 T440,146 T660,136 T880,144 T1100,140 L1100,187 L0,187 Z" fill="url(#dipColinaFrente)" filter="url(#dipBorde)"/>
-              <path d="M0,150 Q110,132.0 220,140 T440,146 T660,136 T880,144 T1100,140" fill="none" stroke="#02B205" stroke-width="1.6" opacity="0.55" filter="url(#dipBorde)"/>
-              <use href="#dipFrailejon" transform="translate(90,143.6) scale(1.1)" fill="#014A28"/><use href="#dipFrailejon" transform="translate(170,141.7) scale(0.8)" fill="#014A28"/><use href="#dipFrailejon" transform="translate(930,153.4) scale(0.85)" fill="#014A28"/><use href="#dipFrailejon" transform="translate(1010,154.3) scale(1.15)" fill="#014A28"/>
-            </svg>
-            <p class="diploma-program" id="dipProgram"></p>
-          </div>
-          <div class="diploma-logo-card">
-          </div>
-
-          <div class="diploma-body">
-            <p class="diploma-entity">Alcaldía de Bucaramanga · Secretaría de Salud y Ambiente</p>
-            <p class="diploma-certifica">Hace constar que</p>
-            <p class="diploma-name" id="dipName">Nombre del participante</p>
-            <p class="diploma-doc" id="dipDoc">identificado(a) con C.C. 0.000.000.000</p>
-            <p class="diploma-text">participó y aprobó satisfactoriamente la capacitación virtual</p>
-            <p class="diploma-course"><span id="dipCourse"></span></p>
-          </div>
-
-          <div class="diploma-footer">
-            <div class="diploma-meta">
-              <span id="dipDate"></span><br>
-              Código: <strong id="dipCode"></strong>
-            </div>
-            <div class="diploma-sign">
-              <div class="diploma-sign-line"></div>
-              <span class="diploma-sign-name" id="dipSigner"></span><br>
-              <span class="diploma-sign-role" id="dipSignerRole"></span>
-            </div>
-            <div></div>
-          </div>
-          <div class="diploma-ribbon"></div>
-        </div>
+        <canvas class="diploma" id="diploma" width="2200" height="1700" role="img" aria-label="Vista previa del certificado"></canvas>
       </div>
       <button class="next-btn" id="downloadBtn">Descargar certificado (PDF)</button>
       <p class="download-status" id="downloadStatus" aria-live="polite"></p>
@@ -1172,7 +1012,7 @@
 
   </main>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 
 </body>
 </html>
