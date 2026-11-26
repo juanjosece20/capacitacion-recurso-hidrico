@@ -839,10 +839,11 @@ function certCode(p){
 
 // ===== Dibujo del certificado =====
 // Diseño oficial aprobado: el fondo (certificado-fondo.jpg) sale del PPTX sin los textos de ejemplo
-// ni la etiqueta "C.C. No.", que se escribe aquí para poder cambiarla por "T.I. No.".
+// ni la etiqueta "C.C. No." ni el año, que se escriben aquí: la etiqueta cambia a "T.I. No."
+// y el año sale de la fecha en que terminó.
 // Las medidas están en píxeles del diseño original (3300 × 2550, carta horizontal a 300 ppp)
 // y corresponden a las cajas de texto del PPTX, sobre las líneas en blanco.
-const CERT_FONDO = "certificado-fondo.jpg?v=1";
+const CERT_FONDO = "certificado-fondo.jpg?v=2";
 const CERT_DISENO = { ancho: 3300, alto: 2550 };
 const CERT_LETRA = "Ubuntu, 'Work Sans', sans-serif";
 const CERT_VERDE = "#0B6532";       // color de los datos en el PPTX
@@ -854,6 +855,7 @@ const CERT_CAMPOS = {
   documento: { x: 1777, y: 1157, max: 860, size: 75, peso: 700, color: CERT_VERDE },
   dia:       { x: 1708, y: 1713, max: 200, size: 62, peso: 700, color: CERT_VERDE },
   mes:       { x: 2379, y: 1713, max: 340, size: 62, peso: 700, color: CERT_VERDE },
+  anio:      { x: 2640, y: 1721, size: 63, peso: 400, estilo: "italic", color: CERT_VERDE_TEXTO, align: "left", espacio: -2.8 },
   codigo:    { x: 560, y: 2338, size: 30, peso: 500, color: "rgba(44,96,50,0.7)", align: "left" }
 };
 
@@ -873,7 +875,7 @@ function cargarFondoCertificado(){
 // Espera la letra Ubuntu (máximo 4 s). Sin internet se usa la letra de respaldo.
 function cargarLetraCertificado(){
   if (!document.fonts || !document.fonts.load) return Promise.resolve();
-  const pesos = [400, 500, 700].map(w => document.fonts.load(`${w} 60px Ubuntu`, "Áé0123456789.").catch(() => {}));
+  const pesos = ["400", "500", "700", "italic 400"].map(w => document.fonts.load(`${w} 60px Ubuntu`, "Áé0123456789.").catch(() => {}));
   return Promise.race([Promise.all(pesos), new Promise(r => setTimeout(r, 4000))]);
 }
 
@@ -885,22 +887,24 @@ function datosCertificado(p){
     documento: formatDocumento(p.documento) || "0.000.000.000",
     dia: String(fin.getDate()),
     mes: fin.toLocaleDateString("es-CO", { month: "long" }).toLowerCase(),
+    anio: String(fin.getFullYear()),
     codigo: `Código ${certCode(p)}`
   };
 }
 
 function escribirCampo(ctx, campo, texto){
   let size = campo.size;
-  ctx.font = `${campo.peso} ${size}px ${CERT_LETRA}`;
+  const estilo = campo.estilo ? campo.estilo + " " : "";
+  ctx.font = `${estilo}${campo.peso} ${size}px ${CERT_LETRA}`;
   // Si no cabe sobre la línea (nombres muy largos), se reduce la letra
   while (campo.max && size > campo.size * 0.5 && ctx.measureText(texto).width > campo.max){
     size -= 2;
-    ctx.font = `${campo.peso} ${size}px ${CERT_LETRA}`;
+    ctx.font = `${estilo}${campo.peso} ${size}px ${CERT_LETRA}`;
   }
   ctx.fillStyle = campo.color;
   ctx.textAlign = campo.align || "center";
   ctx.textBaseline = "alphabetic";
-  // Letras un poco más juntas en "C.C. No.", como en el diseño (navegadores sin letterSpacing lo ignoran)
+  // Letras un poco más juntas en "C.C. No." y el año, como en el diseño (navegadores sin letterSpacing lo ignoran)
   if ("letterSpacing" in ctx) ctx.letterSpacing = `${campo.espacio || 0}px`;
   ctx.fillText(texto, campo.x, campo.y);
 }
@@ -923,7 +927,7 @@ function renderDiploma(){
   const d = datosCertificado(participant);
   canvas.setAttribute("aria-label",
     `Certificado de participación otorgado a ${d.nombre}, ${d.etiqueta} ${d.documento}, ` +
-    `por aprobar la capacitación virtual ${CERT.curso}. Expedido en ${CERT.ciudad} el ${d.dia} de ${d.mes}. ${d.codigo}.`);
+    `por aprobar la capacitación virtual ${CERT.curso}. Expedido en ${CERT.ciudad} el ${d.dia} de ${d.mes} de ${d.anio}. ${d.codigo}.`);
   return dibujarCertificado(canvas, participant).catch(err => console.error(err));
 }
 
