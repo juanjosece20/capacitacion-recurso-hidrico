@@ -9,17 +9,19 @@ const REGISTRO_URL = "https://script.google.com/macros/s/AKfycbwu1TVIOjePB-JDycj
 
 // ===== Videos de la capacitación =====
 // Archivos MP4 de la carpeta videos/ (H.264, 720p). La portada es el mismo nombre terminado en .jpg.
-// Si se cambian las portadas, subir VERSION_PORTADAS para que los celulares no muestren las guardadas.
-const VERSION_PORTADAS = "2";
+// Si se cambian las portadas o un video conserva su nombre pero cambia su contenido, subir VERSION_ARCHIVOS
+// para que los celulares no muestren los que tienen guardados.
+const VERSION_ARCHIVOS = "3";
 // Mientras quede en "", se muestra el recuadro de "video pendiente".
 const VIDEOS = {
   introduccion: "videos/presentacion.mp4",
   preguntas: [
     "videos/pregunta-1.mp4", // Pregunta 1: el suelo del páramo como esponja
     "videos/pregunta-2.mp4", // Pregunta 2: minería y ganadería en los páramos
-    "videos/pregunta-3.mp4", // Pregunta 3: las quebradas y los ríos de Oro y Suratá
+    "videos/pregunta-3.mp4", // Pregunta 3: los páramos, donde nace el agua (ríos de Oro y Suratá)
     "videos/pregunta-4.mp4", // Pregunta 4: a quiénes beneficia proteger las quebradas
-    "videos/pregunta-5.mp4"  // Pregunta 5: la delimitación del páramo
+    "videos/pregunta-5.mp4", // Pregunta 5: predios para proteger el agua (zonas de recarga hídrica)
+    "videos/pregunta-6.mp4"  // Pregunta 6: la delimitación del páramo
   ],
   despedida: "videos/despedida.mp4"
 };
@@ -47,7 +49,7 @@ const questions = [
   },
   {
     text: "¿A qué ríos alimentan las quebradas de Bucaramanga?",
-    explicacion: "Correcto. Las quebradas de Bucaramanga alimentan el río de Oro y el Suratá, que juntos forman el río Lebrija.",
+    explicacion: "Correcto. En los páramos nace el agua de Bucaramanga, y sus fuentes alimentan los ríos de Oro y Suratá, que confluyen en la cuenca del río Lebrija.",
     options: [
       { text: "Al río de Oro y al Suratá", correct: true },
       { text: "Al Magdalena y al Cauca", correct: false },
@@ -63,6 +65,16 @@ const questions = [
       { text: "A las empresas de construcción", correct: false },
       { text: "A nadie en particular", correct: false },
       { text: "A las familias que viven de la pesca aguas abajo", correct: true }
+    ]
+  },
+  {
+    text: "¿Qué está haciendo el municipio de Bucaramanga para proteger el recurso hídrico?",
+    explicacion: "Correcto. El municipio ha adquirido zonas de recarga hídrica en Suratá, Tona y Bucaramanga, y las protege con cerramientos, vigilancia y acciones de conservación.",
+    options: [
+      { text: "Permitir la minería en las zonas de recarga", correct: false },
+      { text: "Construir urbanizaciones cerca de las quebradas", correct: false },
+      { text: "Adquirir zonas de recarga hídrica para conservarlas", correct: true },
+      { text: "Traer el agua desde otros departamentos", correct: false }
     ]
   },
   {
@@ -85,10 +97,13 @@ let participant = { nombre: "", tipoDocumento: "", documento: "", telefono: "", 
 
 // Progreso guardado en este dispositivo, para no perderlo si cierran la página
 const STORAGE_KEY = "capacitacion_agua_progreso_v1";
+// Versión del contenido del curso. Si cambian las preguntas o sus videos, subirla y explicar
+// en migrarProgreso cómo se traslada el avance de quienes iban a mitad del curso.
+const VERSION_CURSO = 2;
 
 function saveProgress(screen){
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ screen, participant, current, vistos: [...vistos] }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION_CURSO, screen, participant, current, vistos: [...vistos] }));
   } catch(e){ /* localStorage no disponible (modo privado, etc.) — seguimos sin guardar */ }
 }
 
@@ -97,6 +112,27 @@ function loadProgress(){
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch(e){ return null; }
+}
+
+// Versión 1 (hasta diciembre de 2026): 5 preguntas. La versión 2 tiene 6:
+// - Preguntas 1 y 2: sin cambios.
+// - Preguntas 3 y 4: mismas preguntas con videos nuevos (con el mismo nombre de archivo),
+//   así que esos videos deben verse otra vez.
+// - Pregunta 5 (nueva): predios para proteger el agua.
+// - La antigua pregunta 5 (delimitación) pasa a ser la 6, con su mismo video.
+// El número de pregunta guardado no cambia: quien iba en la antigua pregunta 5 (posición 4) queda
+// en la nueva pregunta 5, y su video de la delimitación sigue contando como visto en la 6.
+// Quien ya respondió las 5 (despedida o certificado) no tiene que volver.
+function migrarProgreso(p){
+  if (!p || typeof p !== "object") return p;
+  if (p.version === VERSION_CURSO) return p;
+  if (Array.isArray(p.vistos)){
+    p.vistos = p.vistos
+      .filter(c => !/^pregunta-[34]:/.test(c))
+      .map(c => c === "pregunta-5:videos/pregunta-5.mp4" ? "pregunta-6:videos/pregunta-6.mp4" : c);
+  }
+  p.version = VERSION_CURSO;
+  return p;
 }
 
 function clearProgress(){
@@ -132,9 +168,10 @@ const DURACION_S = {
   "videos/presentacion.mp4": 24,
   "videos/pregunta-1.mp4": 28,
   "videos/pregunta-2.mp4": 32,
-  "videos/pregunta-3.mp4": 12,
-  "videos/pregunta-4.mp4": 12,
-  "videos/pregunta-5.mp4": 66,
+  "videos/pregunta-3.mp4": 23,
+  "videos/pregunta-4.mp4": 25,
+  "videos/pregunta-5.mp4": 33,
+  "videos/pregunta-6.mp4": 66,
   "videos/despedida.mp4": 22
 };
 
@@ -256,8 +293,8 @@ function renderVideo(el, archivo, nombre, tipo){
 
   const v = { video: null, maxVisto: 0, lento: null, avisoSalto: null, avisoLento: false, controles: null };
   const video = document.createElement("video");
-  video.src = archivo;
-  video.poster = archivo.replace(/\.mp4$/i, ".jpg") + "?v=" + VERSION_PORTADAS;
+  video.src = archivo + "?v=" + VERSION_ARCHIVOS;
+  video.poster = archivo.replace(/\.mp4$/i, ".jpg") + "?v=" + VERSION_ARCHIVOS;
   video.preload = "none";   // nada se descarga hasta tocar reproducir
   video.controls = true;
   video.playsInline = true; // en iPhone se ve dentro de la página, sin abrir pantalla completa
@@ -274,7 +311,7 @@ function renderVideo(el, archivo, nombre, tipo){
     pista.kind = "captions";
     pista.srclang = "es";
     pista.label = "Español";
-    pista.src = archivo.replace(/\.mp4$/i, ".vtt");
+    pista.src = archivo.replace(/\.mp4$/i, ".vtt") + "?v=" + VERSION_ARCHIVOS;
     video.appendChild(pista);
     el.appendChild(video);
     pista.track.mode = "hidden";
@@ -1223,7 +1260,7 @@ prepararOtraPersona("resumeOtherBtn", "resumeOtherPanel", () =>
 
 document.getElementById("welcomeBtn").addEventListener("click", () => showScreen("register"));
 
-const saved = loadProgress();
+const saved = migrarProgreso(loadProgress());
 if (saved && Array.isArray(saved.vistos)) vistos = new Set(saved.vistos); // videos ya vistos completos
 if (saved && saved.screen === "done" && saved.participant){
   // Ya terminó en este celular: mostrar directamente su certificado
