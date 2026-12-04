@@ -2,10 +2,16 @@
 // (antes lo hacía un onload en el HTML, que la política de seguridad no permite)
 document.getElementById("fuentes").media = "all";
 
+// ===== Modo revisión =====
+// Solo se activa abriendo el enlace con ?revision al final. Sirve para revisar el curso:
+// los videos no bloquean, hay botones para ir a cualquier paso, no se envía nada a la hoja
+// y no se guarda ni se borra el avance de este celular. Sin ?revision, todo funciona normal.
+const MODO_REVISION = new URLSearchParams(location.search).has("revision");
+
 // ===== Registro en Google Sheets =====
 // Pega aquí la dirección de la aplicación web de Apps Script (termina en /exec).
-// Mientras quede en "", no se envía nada y el curso funciona igual.
-const REGISTRO_URL = "https://script.google.com/macros/s/AKfycbwu1TVIOjePB-JDycj3Ysx1DaMj9CWpOrlJcIVs7cZOVHHD5-CHiqYo5xszrCasffU/exec";
+// Mientras quede en "", no se envía nada y el curso funciona igual (así queda en el modo revisión).
+const REGISTRO_URL = MODO_REVISION ? "" : "https://script.google.com/macros/s/AKfycbwu1TVIOjePB-JDycj3Ysx1DaMj9CWpOrlJcIVs7cZOVHHD5-CHiqYo5xszrCasffU/exec";
 
 // ===== Videos de la capacitación =====
 // Archivos MP4 de la carpeta videos/ (H.264, 720p). La portada es el mismo nombre terminado en .jpg.
@@ -102,12 +108,14 @@ const STORAGE_KEY = "capacitacion_agua_progreso_v1";
 const VERSION_CURSO = 2;
 
 function saveProgress(screen){
+  if (MODO_REVISION) return; // en revisión no se toca el avance guardado
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION_CURSO, screen, participant, current, vistos: [...vistos] }));
   } catch(e){ /* localStorage no disponible (modo privado, etc.) — seguimos sin guardar */ }
 }
 
 function loadProgress(){
+  if (MODO_REVISION) return null; // en revisión siempre se empieza en la bienvenida
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -136,6 +144,7 @@ function migrarProgreso(p){
 }
 
 function clearProgress(){
+  if (MODO_REVISION) return;
   try{ localStorage.removeItem(STORAGE_KEY); } catch(e){ /* nada que limpiar */ }
 }
 
@@ -193,6 +202,7 @@ function claveVideo(tipo){
 }
 
 function videoPendiente(tipo){
+  if (MODO_REVISION) return false; // en revisión los videos no bloquean
   const clave = claveVideo(tipo);
   return !!clave && !vistos.has(clave);
 }
@@ -234,7 +244,9 @@ function avisoNormal(tipo){
   if (!clave) return mostrarAviso(tipo, "", "");
   const accion = tipo === "pregunta" ? "responder" : tipo === "introduccion" ? "continuar" : "terminar";
   const duracion = textoDuracion(tipo);
-  if (vistos.has(clave)){
+  if (MODO_REVISION){
+    mostrarAviso(tipo, "", "Modo revisión: el video se puede adelantar y no bloquea.", null, duracion);
+  } else if (vistos.has(clave)){
     mostrarAviso(tipo, "visto", tipo === "pregunta" ? "✓ Ya viste el video completo. Ahora responde la pregunta." : "✓ Ya viste el video completo. Ya puedes " + accion + ".", null, duracion);
   } else {
     mostrarAviso(tipo, "", `Mira el video completo para ${accion}.`, null, duracion);
@@ -398,7 +410,7 @@ function renderVideo(el, archivo, nombre, tipo){
 
   v.video = video;
   el._video = v;
-  const libre = () => vistos.has(clave); // ya visto completo: se puede mover sin restricciones
+  const libre = () => MODO_REVISION || vistos.has(clave); // ya visto completo (o revisión): se puede mover sin restricciones
 
   // Cuánto se ha visto seguido: un salto hacia adelante no cuenta
   video.addEventListener("timeupdate", () => {
@@ -548,6 +560,7 @@ function showScreen(name){
   if (["intro", "quiz", "outro", "done"].includes(name)){
     saveProgress(name);
   }
+  actualizarRevision();
 }
 
 // 1. Registro
@@ -815,6 +828,7 @@ function renderQuestion(){
     optionsList.appendChild(btn);
   });
   actualizarBloqueo(); // opciones bloqueadas hasta ver el video completo
+  actualizarRevision();
 }
 
 function selectOption(btn, opt){
@@ -1259,6 +1273,72 @@ prepararOtraPersona("resumeOtherBtn", "resumeOtherPanel", () =>
   "Si esa persona quiere terminar después, tendrá que empezar de nuevo.");
 
 document.getElementById("welcomeBtn").addEventListener("click", () => showScreen("register"));
+
+// 9. Modo revisión: aviso arriba y botones para moverse entre todos los pasos sin responder
+const PASOS_REVISION = ["welcome", "register", "intro", ...questions.map((_, i) => "quiz-" + i), "outro", "done"];
+const NOMBRES_PASOS = { welcome: "Bienvenida", register: "Registro", intro: "Introducción", outro: "Despedida", done: "Certificado" };
+// Datos de ejemplo para ver el certificado sin registrarse (solo en memoria)
+const PARTICIPANTE_EJEMPLO = { nombre: "Nombre de Ejemplo", tipoDocumento: "CC", documento: "1234567890", telefono: "3001234567", correo: "ejemplo@correo.com" };
+let barraRevision = null;
+
+function pasoRevisionActual(){
+  if (pantallaActual === "quiz") return PASOS_REVISION.indexOf("quiz-" + current);
+  return Math.max(0, PASOS_REVISION.indexOf(pantallaActual));
+}
+
+function irAPasoRevision(i){
+  const paso = PASOS_REVISION[i];
+  if (!paso) return;
+  if (paso.startsWith("quiz-")){
+    current = Number(paso.slice(5));
+    if (pantallaActual !== "quiz") showScreen("quiz");
+    renderQuestion();
+    animarEntrada(quizCard);
+    return;
+  }
+  if (paso === "done"){
+    if (!participant.nombre) participant = { ...PARTICIPANTE_EJEMPLO };
+    if (!participant.fechaFin) participant.fechaFin = new Date().toISOString();
+    setDoneTitle();
+  }
+  showScreen(paso);
+}
+
+function actualizarRevision(){
+  if (!barraRevision) return;
+  const i = pasoRevisionActual();
+  const paso = PASOS_REVISION[i];
+  const nombre = paso.startsWith("quiz-") ? `Pregunta ${current + 1}` : NOMBRES_PASOS[paso];
+  barraRevision.texto.textContent = `${i + 1}/${PASOS_REVISION.length} · ${nombre}`;
+  barraRevision.anterior.disabled = i === 0;
+  barraRevision.siguiente.disabled = i === PASOS_REVISION.length - 1;
+}
+
+if (MODO_REVISION){
+  document.documentElement.classList.add("modo-revision");
+  const aviso = document.createElement("div");
+  aviso.className = "revision-aviso";
+  aviso.setAttribute("role", "status");
+  aviso.textContent = "Modo revisión";
+  document.body.appendChild(aviso);
+
+  const nav = document.createElement("nav");
+  nav.className = "revision-nav";
+  nav.setAttribute("aria-label", "Navegación del modo revisión");
+  const anterior = document.createElement("button");
+  anterior.type = "button";
+  anterior.textContent = "← Anterior";
+  const texto = document.createElement("span");
+  texto.className = "revision-paso";
+  const siguiente = document.createElement("button");
+  siguiente.type = "button";
+  siguiente.textContent = "Siguiente →";
+  anterior.addEventListener("click", () => irAPasoRevision(pasoRevisionActual() - 1));
+  siguiente.addEventListener("click", () => irAPasoRevision(pasoRevisionActual() + 1));
+  nav.append(anterior, texto, siguiente);
+  document.body.appendChild(nav);
+  barraRevision = { anterior, siguiente, texto };
+}
 
 const saved = migrarProgreso(loadProgress());
 if (saved && Array.isArray(saved.vistos)) vistos = new Set(saved.vistos); // videos ya vistos completos
