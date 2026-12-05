@@ -14,6 +14,7 @@
  *
  * Instalación: pegar este código en Extensiones > Apps Script de la hoja, ejecutar una vez
  * configurarHoja() y luego instalarRespaldoSemanal(), y publicar como aplicación web.
+ * Panel de resultados (opcional): ejecutar una vez crearPanel(); no hace falta volver a publicar.
  */
 
 // ===== Ajustes =====
@@ -337,6 +338,108 @@ function respaldoSemanal() {
   while (it.hasNext()) copias.push(it.next());
   copias.sort((a, b) => b.getDateCreated() - a.getDateCreated());
   copias.slice(MAX_RESPALDOS).forEach(c => c.setTrashed(true));
+}
+
+
+// ===== Panel de resultados (solo cifras, sin datos personales) =====
+// Ejecutar UNA vez crearPanel() desde el editor. Crea la pestaña "Panel" con fórmulas que leen
+// "Registros" y se actualizan solas, más dos gráficos. No cambia "Registros" ni el registro de la página.
+// Se puede volver a ejecutar: rehace la pestaña "Panel" desde cero.
+const HOJA_PANEL = "Panel";
+const PANEL_FILAS_DIAS = 400; // días que alcanza a mostrar la tabla y el gráfico por día
+
+function crearPanel() {
+  const libro = libro_();
+  if (!libro.getSheetByName(HOJA_REGISTROS)) throw new Error('No existe la pestaña "' + HOJA_REGISTROS + '". Ejecuta primero configurarHoja().');
+
+  let panel = libro.getSheetByName(HOJA_PANEL);
+  if (panel) {
+    panel.getCharts().forEach(g => panel.removeChart(g));
+    panel.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(p => p.remove());
+    panel.clear();
+  } else {
+    panel = libro.insertSheet(HOJA_PANEL);
+  }
+
+  const R = "'" + HOJA_REGISTROS + "'!";
+  const T = '"' + ESTADO_TERMINADO + '"';
+  const verde = "#2C6032", verdeClaro = "#E6F0CF";
+
+  // Desde Apps Script las fórmulas van en inglés y con comas, aunque la hoja esté en español
+  panel.getRange("A1").setValue("Panel de resultados · Importancia de la incidencia en el Páramo de Santurbán")
+    .setFontSize(14).setFontWeight("bold").setFontColor(verde);
+  panel.getRange("A2").setValue("Se actualiza solo a partir de la pestaña Registros. Muestra solo cifras, sin datos personales.")
+    .setFontColor("#55605A").setFontStyle("italic");
+
+  // Indicadores generales
+  panel.getRange("A4:B4").setValues([["Indicador", "Valor"]]);
+  panel.getRange("A5:A8").setValues([["Personas registradas"], ["Personas que terminaron"], ["No han terminado"], ["Porcentaje de finalización"]]);
+  panel.getRange("B5:B8").setFormulas([
+    ["=COUNTA(" + R + "D2:D)"],
+    ["=COUNTIF(" + R + "G2:G," + T + ")"],
+    ["=B5-B6"],
+    ["=IF(B5=0,0,B6/B5)"]
+  ]);
+  panel.getRange("B8").setNumberFormat("0.0%");
+
+  // Tipo de documento
+  panel.getRange("A10:C10").setValues([["Tipo de documento", "Registrados", "Terminaron"]]);
+  panel.getRange("A11:A12").setValues([["CC"], ["TI"]]);
+  panel.getRange("B11:C12").setFormulas([
+    ["=COUNTIF(" + R + "C2:C,A11)", "=COUNTIFS(" + R + "C2:C,A11," + R + "G2:G," + T + ")"],
+    ["=COUNTIF(" + R + "C2:C,A12)", "=COUNTIFS(" + R + "C2:C,A12," + R + "G2:G," + T + ")"]
+  ]);
+
+  // Por día: días en que alguien se registró o terminó (según la fecha de registro y la de finalización)
+  const fin = 4 + PANEL_FILAS_DIAS;
+  panel.getRange("E4:G4").setValues([["Día", "Registrados", "Terminaron"]]);
+  panel.getRange("E5").setFormula(
+    "=IFERROR(SORT(UNIQUE(FILTER({INT(" + R + "A2:A);INT(" + R + "H2:H)},{" + R + "A2:A;" + R + "H2:H}<>\"\"))),\"\")");
+  panel.getRange("F5").setFormula(
+    "=ARRAYFORMULA(IF(E5:E" + fin + "=\"\",\"\",COUNTIFS(" + R + "A2:A,\">=\"&E5:E" + fin + "," + R + "A2:A,\"<\"&(E5:E" + fin + "+1))))");
+  panel.getRange("G5").setFormula(
+    "=ARRAYFORMULA(IF(E5:E" + fin + "=\"\",\"\",COUNTIFS(" + R + "H2:H,\">=\"&E5:E" + fin + "," + R + "H2:H,\"<\"&(E5:E" + fin + "+1))))");
+  panel.getRange("E5:E" + fin).setNumberFormat("dd/mm/yyyy");
+
+  // Formato
+  [panel.getRange("A4:B4"), panel.getRange("A10:C10"), panel.getRange("E4:G4")]
+    .forEach(r => r.setFontWeight("bold").setBackground(verde).setFontColor("#FFFFFF"));
+  panel.getRange("A5:B8").setBackground(verdeClaro);
+  panel.getRange("B5:B8").setFontWeight("bold").setFontSize(12);
+  panel.setColumnWidth(1, 220); panel.setColumnWidth(2, 110); panel.setColumnWidth(3, 110);
+  panel.setColumnWidth(4, 30); panel.setColumnWidth(5, 110); panel.setColumnWidth(6, 110); panel.setColumnWidth(7, 110);
+  panel.setFrozenRows(4);
+
+  // Gráfico 1: registrados y terminados por día (barras)
+  panel.insertChart(panel.newChart()
+    .setChartType(Charts.ChartType.COLUMN)
+    .addRange(panel.getRange("E4:G" + fin))
+    .setNumHeaders(1)
+    .setOption("title", "Registros por día")
+    .setOption("legend", { position: "top" })
+    .setOption("colors", ["#2C6032", "#FFB202"])
+    .setOption("hAxis", { format: "dd/MM" })
+    .setOption("vAxis", { format: "0", minValue: 0 })
+    .setPosition(4, 9, 0, 0)
+    .setOption("width", 640).setOption("height", 320)
+    .build());
+
+  // Gráfico 2: terminaron vs. no han terminado
+  panel.insertChart(panel.newChart()
+    .setChartType(Charts.ChartType.PIE)
+    .addRange(panel.getRange("A6:B7"))
+    .setNumHeaders(0)
+    .setOption("title", "Terminaron vs. no han terminado")
+    .setOption("colors", ["#2C6032", "#C9D3CC"])
+    .setOption("pieSliceText", "value")
+    .setOption("legend", { position: "right" })
+    .setPosition(21, 9, 0, 0)
+    .setOption("width", 480).setOption("height", 300)
+    .build());
+
+  // Protección suave: avisa antes de modificar las fórmulas por error
+  panel.protect().setDescription("Panel calculado automáticamente").setWarningOnly(true);
+  console.log('Panel listo en la pestaña "' + HOJA_PANEL + '"');
 }
 
 
