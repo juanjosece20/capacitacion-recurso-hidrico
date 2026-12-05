@@ -25,7 +25,7 @@ const VIDEOS = {
     "videos/pregunta-1.mp4", // Pregunta 1: el suelo del páramo como esponja
     "videos/pregunta-2.mp4", // Pregunta 2: minería y ganadería en los páramos
     "videos/pregunta-3.mp4", // Pregunta 3: los páramos, donde nace el agua (ríos de Oro y Suratá)
-    "videos/pregunta-4.mp4", // Pregunta 4: a quiénes beneficia proteger las quebradas
+    "videos/pregunta-4.mp4", // Pregunta 4: acciones para proteger las quebradas
     "videos/pregunta-5.mp4", // Pregunta 5: predios para proteger el agua (zonas de recarga hídrica)
     "videos/pregunta-6.mp4"  // Pregunta 6: la delimitación del páramo
   ],
@@ -64,13 +64,13 @@ const questions = [
     ]
   },
   {
-    text: "Además del ambiente, ¿a quiénes beneficia proteger las quebradas?",
-    explicacion: "Correcto. Proteger las quebradas también beneficia a las familias que viven de la pesca aguas abajo.",
+    text: "¿Qué acciones propone el video para proteger nuestras quebradas?",
+    explicacion: "Correcto. Prevenir la contaminación, usar el agua con responsabilidad y fortalecer la protección de las quebradas es cuidar la vida y el bienestar de todos.",
     options: [
-      { text: "Solo a los turistas", correct: false },
-      { text: "A las empresas de construcción", correct: false },
-      { text: "A nadie en particular", correct: false },
-      { text: "A las familias que viven de la pesca aguas abajo", correct: true }
+      { text: "Canalizarlas en tubos para que no se contaminen", correct: false },
+      { text: "Aumentar la cantidad de agua que se toma de ellas para los acueductos", correct: false },
+      { text: "Limpiarlas solo en temporada de lluvias", correct: false },
+      { text: "Prevenir la contaminación, usar el agua con responsabilidad y fortalecer su protección", correct: true }
     ]
   },
   {
